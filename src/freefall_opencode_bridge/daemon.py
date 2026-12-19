@@ -94,7 +94,8 @@ def pid_alive(pid: int) -> bool:
 
         PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
         STILL_ACTIVE = 259
-        kernel32: _Any = ctypes.windll.kernel32
+        # getattr keeps this module importable and type-checkable off Windows.
+        kernel32: _Any = getattr(ctypes, "windll").kernel32  # noqa: B009
         handle = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
         if not handle:
             return False
