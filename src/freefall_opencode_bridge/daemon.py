@@ -28,6 +28,14 @@ _IS_WINDOWS = sys.platform == "win32"
 HEALTH_TIMEOUT_SECONDS = 1.5
 DEFAULT_START_TIMEOUT = 12.0
 
+# On POSIX the daemon is launched through a tiny bootstrap that calls
+# setsid() and execs the real command. Passing start_new_session=True to
+# Popen would disable macOS's posix_spawn fast path and fall back to fork(),
+# which can deadlock in a multi-threaded/pytest process before the child
+# even starts; the bootstrap keeps posix_spawn and still detaches the daemon
+# into its own session.
+_POSIX_DETACH_BOOTSTRAP = "import os, sys; os.setsid(); os.execv(sys.argv[1], sys.argv[1:])"
+
 
 class DaemonError(RuntimeError):
     """Raised when the background bridge cannot be started or stopped."""
@@ -230,25 +238,27 @@ def start_daemon(
         command += ["--opencode-db", str(config.opencode_db)]
 
     creationflags = 0
+    spawn_command = command
     if _IS_WINDOWS:
         creationflags = (
             getattr(subprocess, "DETACHED_PROCESS", 0)
             | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
             | getattr(subprocess, "CREATE_NO_WINDOW", 0)
         )
+    else:
+        spawn_command = [sys.executable, "-c", _POSIX_DETACH_BOOTSTRAP, *command]
     env = os.environ.copy()
     env["FREEFALL_BRIDGE_STATE_DIR"] = str(state_dir())
 
     with open(log_path, "ab") as log_handle:
         try:
             process = subprocess.Popen(
-                command,
+                spawn_command,
                 stdin=subprocess.DEVNULL,
                 stdout=log_handle,
                 stderr=subprocess.STDOUT,
                 close_fds=True,
                 creationflags=creationflags,
-                start_new_session=sys.platform != "win32",
                 env=env,
             )
         except OSError as exc:
