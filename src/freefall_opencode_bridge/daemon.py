@@ -12,6 +12,7 @@ import sys
 import time
 from dataclasses import replace
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -173,6 +174,17 @@ def _existing_daemon() -> dict[str, Any] | None:
     return state
 
 
+def _log_tail(log_path: Path, max_chars: int = 1200) -> str:
+    """Last lines of the daemon log, appended to startup errors."""
+    try:
+        text = log_path.read_text(encoding="utf-8", errors="replace").strip()
+    except OSError:
+        return ""
+    if not text:
+        return ""
+    return "\n--- bridge.log (tail) ---\n" + text[-max_chars:]
+
+
 def start_daemon(
     settings: BridgeSettings,
     *,
@@ -248,7 +260,7 @@ def start_daemon(
         if returncode is not None:
             raise DaemonError(
                 f"The bridge exited during startup (code {returncode}). "
-                f"Check the log at {log_path}."
+                f"Check the log at {log_path}.{_log_tail(log_path)}"
             )
         state = read_state()
         if state is not None:
@@ -271,7 +283,7 @@ def start_daemon(
 
     raise DaemonError(
         f"The bridge did not become healthy within {wait_seconds:.0f}s. "
-        f"Check the log at {log_path}."
+        f"Check the log at {log_path}.{_log_tail(log_path)}"
     )
 
 

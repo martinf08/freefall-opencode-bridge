@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 import pytest
@@ -157,7 +158,13 @@ class TestPaths:
         monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "xdg"))
         directory = paths.state_dir()
         assert directory.name == paths.APP_DIR_NAME
-        assert str(directory).startswith(str(tmp_path))
+        if sys.platform == "win32":
+            expected = tmp_path / "local" / paths.APP_DIR_NAME
+        elif sys.platform == "darwin":
+            expected = Path.home() / "Library" / "Application Support" / paths.APP_DIR_NAME
+        else:
+            expected = tmp_path / "xdg" / paths.APP_DIR_NAME
+        assert directory == expected
 
     def test_default_opencode_config_prefers_jsonc(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
