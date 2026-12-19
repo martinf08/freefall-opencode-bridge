@@ -320,7 +320,7 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
     opencode_cli = shutil.which("opencode")
     add(
         "opencode-cli",
-        None,
+        bool(opencode_cli),
         str(opencode_cli)
         if opencode_cli
         else "not found on PATH (optional; needed only to use OpenCode)",
