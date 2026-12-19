@@ -129,6 +129,17 @@ def pid_alive(pid: int) -> bool:
             closing = fields.rfind(")")
             if closing != -1 and fields[closing + 2 : closing + 3] in ("Z", "X"):
                 return False
+    # If the daemon is our direct child (for example when start_daemon and
+    # stop_daemon run in the same process), reap it once it has exited so it
+    # does not linger as a zombie on macOS, where kill(pid, 0) succeeds for
+    # unreaped children. For non-children waitpid raises ChildProcessError.
+    try:
+        reaped, _ = os.waitpid(pid, os.WNOHANG)
+    except (ChildProcessError, OSError):
+        pass
+    else:
+        if reaped == pid:
+            return False
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
