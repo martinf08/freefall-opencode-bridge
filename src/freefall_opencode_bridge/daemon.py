@@ -134,7 +134,7 @@ def pid_alive(pid: int) -> bool:
     # does not linger as a zombie on macOS, where kill(pid, 0) succeeds for
     # unreaped children. For non-children waitpid raises ChildProcessError.
     try:
-        reaped, _ = os.waitpid(pid, os.WNOHANG)
+        reaped, _ = os.waitpid(pid, getattr(os, "WNOHANG", 1))
     except (ChildProcessError, OSError):
         pass
     else:
