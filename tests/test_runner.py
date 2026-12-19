@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from freefall_opencode_bridge import runner
-from freefall_opencode_bridge.config import DUMMY_API_KEY, PROVIDER_SPEC
+from freefall_opencode_bridge.config import DUMMY_API_KEY, PROVIDER_SPEC, BridgeSettings
 from freefall_opencode_bridge.runner import (
     FreefallNotFound,
     bridge_child_env,
@@ -173,7 +173,7 @@ class TestRunFreefall:
         assert 1 <= port <= 65535
 
     def test_bridge_is_reachable_while_child_runs(
-        self, tmp_path: Path, capfd: pytest.CaptureFixture[str]
+        self, tmp_path: Path, capfd: pytest.CaptureFixture[str], valid_db: Path
     ) -> None:
         # The child asks the embedded bridge for /healthz and prints the status.
         script = tmp_path / "probe_bridge.py"
@@ -189,13 +189,14 @@ class TestRunFreefall:
             "conn.close()\n",
             encoding="utf-8",
         )
-        code = run_freefall([str(script)], freefall_bin=sys.executable)
+        settings = BridgeSettings(opencode_db=valid_db).validated()
+        code = run_freefall([str(script)], settings, freefall_bin=sys.executable)
         assert code == 0
         payload = json.loads(capfd.readouterr().out.strip().splitlines()[-1])
         assert payload["status"] == 200
-        # No real OpenCode database is configured in this environment, so the
-        # bridge reports itself healthy but credential-degraded.
+        assert payload["body"]["status"] == "ok"
         assert payload["body"]["service"] == "freefall-opencode-bridge"
+        assert payload["body"]["credential"]["account"] == "tester@example.com"
 
     def test_child_exit_code_is_forwarded(
         self, tmp_path: Path, capfd: pytest.CaptureFixture[str]

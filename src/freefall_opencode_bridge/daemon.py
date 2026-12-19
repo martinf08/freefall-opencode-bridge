@@ -106,6 +106,20 @@ def pid_alive(pid: int) -> bool:
             return int(code.value) == STILL_ACTIVE
         finally:
             kernel32.CloseHandle(handle)
+    # On Linux a zombie still answers kill(pid, 0); treat it as dead by
+    # reading its state from /proc (containers without an init reaper can
+    # leave zombies behind for a while).
+    proc_stat = f"/proc/{pid}/stat"
+    if os.path.isdir("/proc"):
+        try:
+            with open(proc_stat, encoding="ascii", errors="replace") as handle:
+                fields = handle.read()
+        except OSError:
+            pass
+        else:
+            closing = fields.rfind(")")
+            if closing != -1 and fields[closing + 2 : closing + 3] in ("Z", "X"):
+                return False
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
