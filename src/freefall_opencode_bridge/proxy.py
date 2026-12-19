@@ -26,6 +26,7 @@ import hmac
 import json
 import logging
 import os
+import socketserver
 import time
 from collections.abc import Callable, Iterable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -87,6 +88,16 @@ class BridgeHTTPServer(ThreadingHTTPServer):
         )
         super().__init__((self.settings.host, self.settings.port), BridgeRequestHandler)
         self.port = int(self.server_address[1])
+
+    def server_bind(self) -> None:
+        # Skip HTTPServer.server_bind's socket.getfqdn(host): a reverse DNS
+        # lookup of 127.0.0.1 can hang for 30+ seconds on macOS CI runners
+        # (and is slow on some Windows/WSL setups). server_name is only used
+        # for CGI-style CGIHTTPRequestHandler features we do not serve.
+        socketserver.TCPServer.server_bind(self)
+        host, port = self.server_address[:2]
+        self.server_name = str(host)
+        self.server_port = int(port)
 
     @property
     def base_url(self) -> str:
