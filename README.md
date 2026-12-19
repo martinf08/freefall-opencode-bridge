@@ -99,21 +99,22 @@ fob freefall run --dry-run --text "Open Chrome and summarize the top news on new
 
 # Live run: Freefall can really click and type through its Windows input backend.
 # Review the flags first: --no-confirm disables interactive confirmations.
-fob freefall run --live --yes-live --no-confirm --decider local --max-turns 8 \
+fob freefall run --live --yes-live --no-confirm --max-turns 8 \
   --text "Open Google Chrome, go to https://news.google.com/ and read the top 3 headlines."
-```
-
-Or run the daemon separately and point any Freefall command or MCP server at
-it:
-
-```bash
-fob up
-fob env --shell powershell   # or: bash, cmd, json
-fob freefall run --dry-run --text "..."   # embedded bridge (any port)
 ```
 
 `fob freefall` always starts its own embedded bridge on an ephemeral loopback
 port, so it does not require (or conflict with) the background daemon.
+
+To run the daemon separately instead (for example for the OpenCode MCP server
+wired by `fob install`), start it and load the matching environment variables
+in the shell that launches plain `freefall`:
+
+```bash
+fob up
+fob env --shell powershell   # prints exports to load; or: bash, cmd, json
+# Then in that shell: freefall run --dry-run --text "..." uses the daemon.
+```
 
 For the MCP scenario ("OpenCode observes/plans, Freefall executes"), restart
 OpenCode after `fob install` and check:
@@ -204,7 +205,7 @@ environment, but you lose the things this bridge handles for you:
 - The bridge uses an honest, descriptive `User-Agent`
   (`freefall-opencode-bridge/0.1.0 (+https://github.com/martinf08/...)`); it
   does **not** impersonate OpenCode or another validated client.
-- It reuses your already-configured OpenCode OAuth login, read read-only from
+- It reuses your already-configured OpenCode OAuth login, opened read-only from
   OpenCode's database, with no key to paste and no token stored by the bridge.
 - It forwards Freefall's `thinking: {"type": "disabled"}` payload unchanged;
   a generic `openai-compatible` configuration may leave thinking on by default.

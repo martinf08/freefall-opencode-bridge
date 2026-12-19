@@ -17,9 +17,8 @@ command is safe to inspect; nothing here prints, copies or transmits secrets.
   first; live runs (`--live`) click and type for real.
 - Do not run `fob test` in public CI; it makes one tiny real OpenCode Go
   request and needs the user's stored OpenCode credential.
-- When the repo is private, `git+https://...` installs need a GitHub
-  credential (`gh auth setup-git` or a token). A local clone works offline of
-  GitHub.
+- The repository is public: `git+https://...` installs need no GitHub
+  credential, and installing from a local clone works too.
 
 ## 1. Preflight
 
@@ -236,8 +235,9 @@ Freefall desktop control stays on the host.
 ```bash
 fob down
 fob uninstall            # removes mcp.servers.freefall, writes a backup first
-# keep the backups, or restore one:
-# cp ~/.config/opencode/opencode.jsonc.before-freefall-bridge-20261219-162808.bak ~/.config/opencode/opencode.jsonc
+# keep the backups, or restore one (newest backup is listed first):
+# ls -t ~/.config/opencode/opencode.jsonc.before-freefall-bridge-*.bak | head -n 1
+# cp ~/.config/opencode/opencode.jsonc.before-freefall-bridge-<timestamp>.bak ~/.config/opencode/opencode.jsonc
 uv tool uninstall freefall-opencode-bridge   # if installed as a uv tool
 ```
 
