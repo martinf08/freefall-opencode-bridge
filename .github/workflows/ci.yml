@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - name: Install package and dev tools
+        run: python -m pip install -e ".[dev]"
+      - name: Lint
+        run: ruff check src tests
+      - name: Format check
+        run: ruff format --check src tests
+      - name: Type check
+        run: mypy
+      - name: Tests
+        run: python -m pytest -q --cov=freefall_opencode_bridge --cov-report=term-missing
+      - name: Build wheel
+        run: python -m pip wheel --no-deps --wheel-dir dist .
+
+  docker:
+    name: Docker build and smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate compose file
+        run: docker compose config --quiet
+      - name: Build image
+        run: docker build -t freefall-opencode-bridge:ci .
+      - name: Run version
+        run: docker run --rm freefall-opencode-bridge:ci version
+      - name: Start bridge container
+        run: docker run -d --name fob-ci -p 127.0.0.1:18765:18765 freefall-opencode-bridge:ci
+      - name: Smoke test health endpoints
+        run: |
+          set -eu
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:18765/livez; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:18765/livez | grep -q '"status": "ok"'
+          # No OpenCode database is mounted in CI, so /healthz must be 503.
+          code=$(curl -s -o /tmp/healthz.json -w '%{http_code}' http://127.0.0.1:18765/healthz)
+          test "$code" = "503"
+          grep -q credential_not_found /tmp/healthz.json
+      - name: Container logs
+        if: always()
+        run: docker logs fob-ci || true
+      - name: Stop container
+        if: always()
+        run: docker rm -f fob-ci || true

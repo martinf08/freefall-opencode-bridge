@@ -1,0 +1,25 @@
+# Version control and local environments
+.git
+.gitignore
+.venv
+venv
+__pycache__
+*.py[cod]
+*.egg-info
+.mypy_cache
+.pytest_cache
+.ruff_cache
+.coverage
+coverage.xml
+htmlcov
+dist
+build
+# Local runtime / secrets
+.env
+*.db
+*.db-shm
+*.db-wal
+*.log
+opencode-data
+docs/screenshots
+tests

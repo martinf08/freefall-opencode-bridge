@@ -1,0 +1,58 @@
+# Docker Compose / Podman Compose setup for freefall-opencode-bridge.
+#
+# Quick start (Linux paths):
+#   docker compose up -d --build
+#   docker compose run --rm --no-deps bridge test
+#   docker compose logs -f bridge
+#   docker compose down
+#
+# On macOS / Windows (Docker Desktop) or with a non-standard OpenCode data
+# directory, point OPENCODE_DATA_DIR at the folder that contains opencode.db,
+# or set it in a local .env file (see .env.example):
+#   OPENCODE_DATA_DIR=/absolute/path/to/opencode docker compose up -d --build
+#
+# Security: the port is published on 127.0.0.1 by default. The bridge has no
+# TLS and the local API token is a fixed, public placeholder: anyone who can
+# reach the port can spend your OpenCode Go quota. Do not change
+# FREEFALL_BRIDGE_BIND to 0.0.0.0 on an untrusted network.
+
+name: freefall-opencode-bridge
+
+services:
+  bridge:
+    build:
+      context: .
+      target: runtime
+      args:
+        PYTHON_VERSION: ${PYTHON_VERSION:-3.12}
+        UID: ${FOB_UID:-10001}
+        GID: ${FOB_GID:-10001}
+    image: freefall-opencode-bridge:${FOB_IMAGE_TAG:-local}
+    restart: unless-stopped
+    environment:
+      FREEFALL_BRIDGE_HOST: ${FREEFALL_BRIDGE_HOST:-0.0.0.0}
+      FREEFALL_BRIDGE_PORT: "18765"
+      FREEFALL_BRIDGE_ALLOW_NON_LOOPBACK: "1"
+      FREEFALL_BRIDGE_STATE_DIR: /state
+      FREEFALL_BRIDGE_OPENCODE_DB: ${FREEFALL_BRIDGE_DB_PATH:-/data/opencode/opencode.db}
+      FREEFALL_BRIDGE_UPSTREAM: ${FREEFALL_BRIDGE_UPSTREAM:-https://opencode.ai/inference/go/openai/v1}
+      FREEFALL_BRIDGE_MODEL: ${FREEFALL_BRIDGE_MODEL:-deepseek-v4.1-flash}
+    volumes:
+      # Directory containing opencode.db (and its -wal/-shm siblings), read-only.
+      - "${OPENCODE_DATA_DIR:-${HOME}/.local/share/opencode}:/data/opencode:ro"
+      - bridge-state:/state
+    ports:
+      - "${FREEFALL_BRIDGE_BIND:-127.0.0.1}:${FREEFALL_BRIDGE_PUBLISH_PORT:-18765}:18765"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import http.client,sys; c=http.client.HTTPConnection('127.0.0.1', 18765, timeout=3); c.request('GET','/livez'); sys.exit(0 if c.getresponse().status==200 else 1)"
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+volumes:
+  bridge-state:
